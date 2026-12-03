@@ -6,7 +6,7 @@ const defaultCode = '# Напиши своё решение здесь\n';
 let tracks = [], attempt, selectedTrack = 'it-start', selectedTask = 0, editor, worker, workerTimer;
 let drafts = {}, saveChain = Promise.resolve(), editorModule, dbPromise;
 let running = false, output = '', outputError = false, ioTab = 'input', toastTimer;
-let uiGeneration = 0;
+let uiGeneration = 0, teacherUnlocked = false;
 
 function notify(message) {
   const toast = document.querySelector('#toast');
@@ -70,12 +70,12 @@ function cleanScratchUrl(value) {
 }
 function date(value) { return new Date(value).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
 function bytes(value) { return value < 1024 * 1024 ? `${Math.max(1, Math.round(value / 1024))} КБ` : `${(value / 1024 / 1024).toFixed(1)} МБ`; }
-function header() { return `<header class="header"><a href="#" aria-label="На главную">${logo}</a><div class="header-right"><span class="header-label">ОЛИМПИАДА 2026/27</span><button class="text-button" data-action="teacher">Преподавателю</button></div></header>`; }
+function header() { return `<header class="header"><a href="#" data-action="back" aria-label="На главную">${logo}</a><div class="header-right"><span class="header-label">ОЛИМПИАДА 2026/27</span><button class="text-button" data-action="teacher">Преподавателю</button></div></header>`; }
 
 function renderLanding() {
   disposeEditor();
   document.title = 'Новогодняя олимпиада - Креативика';
-  root.innerHTML = `${header()}<main id="main" class="landing"><section class="hero"><div class="hero-copy"><div class="eyebrow">Отборочный тур 2026/27</div><h1>Новогодняя<br>олимпиада</h1><p>Задания по Scratch и Python.<br>Выбери свой курс и попробуй свои силы.</p></div><img class="hero-image" src="assets/winter-workshop.webp" alt="Новогодняя мастерская с роботом и подарками"></section><div class="entry"><section aria-labelledby="track-title"><h2 id="track-title" class="section-title">Твоё направление <span>Выбери один вариант</span></h2><div class="track-grid">${tracks.map(item => `<button type="button" class="track-card ${item.kind} ${item.id === selectedTrack ? 'selected' : ''}" data-track="${e(item.id)}" aria-pressed="${item.id === selectedTrack}"><span class="track-icon" aria-hidden="true">${item.kind === 'python' ? 'py' : '{ }'}</span><strong>${e(item.title)}</strong><small>${e(item.subtitle)}</small><small>${item.tasks.length === 6 ? '5 задач, одна из них в двух частях' : `${item.tasks.length} заданий`} · 100 баллов</small></button>`).join('')}</div></section><form class="entry-form" id="entry-form"><h2>Представьтесь</h2><p>Впишите своё имя, фамилию и группу.</p><label class="field"><span>Имя и фамилия</span><input name="name" autocomplete="name" placeholder="Например, Саша Иванов" required minlength="2" maxlength="100"></label><label class="field"><span>Группа</span><input name="group" autocomplete="off" placeholder="Название дисциплины, филиал, время занятий" required minlength="1" maxlength="80"></label><p class="form-error" id="entry-error" hidden></p><button class="primary-button full-width" type="submit">Открыть задания</button><p class="fine-print">Решай в удобном порядке. Черновики сохраняются в этом браузере, а после отправки работа поступит преподавателю.</p></form></div><footer class="landing-footer"><span>Креативика<br>Школа программирования и цифрового творчества</span><span>Новогодний отборочный тур</span></footer></main>`;
+  root.innerHTML = `${header()}<main id="main" class="landing"><section class="hero"><div class="hero-copy"><div class="eyebrow">Отборочный тур 2026/27</div><h1>Новогодняя<br>олимпиада</h1><p>Олимпиада проводится в соответствии с дисциплинами, которые есть в нашей школе. Вы можете попробовать свои силы в IT Start, разработке игр и Python. Выберите свой уровень и приступите к решению олимпиадных заданий.</p></div><img class="hero-image" src="assets/winter-workshop.webp" alt="Новогодняя мастерская с роботом и подарками"></section><div class="entry"><section aria-labelledby="track-title"><h2 id="track-title" class="section-title">Твоё направление <span>Выбери один вариант</span></h2><div class="track-grid">${tracks.map(item => `<button type="button" class="track-card ${item.kind} ${item.id === selectedTrack ? 'selected' : ''}" data-track="${e(item.id)}" aria-pressed="${item.id === selectedTrack}"><span class="track-icon" aria-hidden="true">${item.kind === 'python' ? 'py' : '{ }'}</span><strong>${e(item.title)}</strong><small>${e(item.subtitle)}</small><small>${item.tasks.length === 6 ? '5 задач, одна из них в двух частях' : `${item.tasks.length} заданий`} · 100 баллов</small></button>`).join('')}</div></section><form class="entry-form" id="entry-form"><h2>Приступим к регистрации</h2><p>Так мы сможем узнать, кому принадлежит данная работа.</p><label class="field"><span>Имя и фамилия</span><input name="name" autocomplete="name" placeholder="Например, Саша Иванов" required minlength="2" maxlength="100"></label><label class="field"><span>Группа</span><input name="group" autocomplete="off" placeholder="Название дисциплины, филиал, время занятий" required minlength="1" maxlength="80"></label><p class="form-error" id="entry-error" hidden></p><button class="primary-button full-width" type="submit">Открыть задания</button><p class="fine-print">Решай в удобном порядке. Черновики сохраняются в этом браузере, а после отправки работа поступит преподавателю.</p></form></div><footer class="landing-footer">${logo}<span>Новогодний отборочный тур</span></footer></main>`;
   root.querySelectorAll('[data-track]').forEach(button => button.onclick = () => {
     selectedTrack = button.dataset.track;
     root.querySelectorAll('[data-track]').forEach(item => { item.classList.toggle('selected', item === button); item.setAttribute('aria-pressed', String(item === button)); });
@@ -362,8 +362,37 @@ function renderCompletion() {
   const sent = track().tasks.filter(item => isSent(drafts[item.id])).length;
   root.innerHTML = `${header()}<main id="main" class="completion"><div class="completion-mark" aria-hidden="true">✓</div><h1>Работа отправлена</h1><p>${e(attempt.name)}, твои решения получены. Преподаватель проверит их и сообщит результаты.</p><div class="summary-list"><div class="summary-row"><span>Направление</span><span>${e(track().title)}</span></div><div class="summary-row"><span>Группа</span><span>${e(attempt.group)}</span></div><div class="summary-row"><span>Получено решений</span><span>${sent} из ${track().tasks.length}</span></div><div class="summary-row"><span>Завершено</span><span>${date(attempt.finishedAt)}</span></div></div><div class="completion-actions"><button class="primary-button" data-action="backup">Скачать свои решения</button><button class="secondary-button" data-action="resume">Посмотреть задания</button></div></main>`;
 }
+async function checkTeacherPassword(value) {
+  const access = config.teacherAccess;
+  if (!access || !/^[a-f0-9]{32}$/.test(access.salt) || !/^[a-f0-9]{64}$/.test(access.hash)) throw new Error('Вход для преподавателей пока не настроен.');
+  const salt = Uint8Array.from(access.salt.match(/../g), byte => parseInt(byte, 16));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(value), 'PBKDF2', false, ['deriveBits']);
+  const derived = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: access.iterations }, key, 256);
+  return Array.from(new Uint8Array(derived), byte => byte.toString(16).padStart(2, '0')).join('') === access.hash;
+}
+function renderTeacherLogin() {
+  document.title = 'Вход для преподавателя - Креативика';
+  root.innerHTML = `${header()}<main id="main" class="teacher-page teacher-login"><div class="eyebrow">Для преподавателя</div><h1>Вход в раздел</h1><p>Введите пароль, чтобы открыть раздел для преподавателей.</p><form id="teacher-login-form"><label class="field"><span>Пароль</span><input id="teacher-password" type="password" autocomplete="current-password" required maxlength="200" aria-describedby="teacher-login-error"></label><p class="form-error" id="teacher-login-error" role="alert" hidden></p><div class="teacher-login-actions"><button class="primary-button" type="submit">Войти</button><button class="secondary-button" type="button" data-action="back">Вернуться</button></div></form></main>`;
+  const form = root.querySelector('#teacher-login-form');
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const input = form.querySelector('#teacher-password'), error = form.querySelector('#teacher-login-error'), button = form.querySelector('[type="submit"]');
+    const value = input.value;
+    error.hidden = true; button.disabled = true; button.textContent = 'Проверяем…';
+    try {
+      const valid = await checkTeacherPassword(value);
+      if (!form.isConnected) return;
+      if (!valid) { input.value = ''; input.setAttribute('aria-invalid', 'true'); input.focus(); throw new Error('Неверный пароль. Попробуйте ещё раз.'); }
+      input.value = ''; teacherUnlocked = true; renderTeacher();
+    } catch (message) {
+      if (form.isConnected) { error.textContent = message.message || 'Не удалось проверить пароль. Обновите страницу.'; error.hidden = false; }
+    } finally { button.disabled = false; button.textContent = 'Войти'; }
+  };
+}
 function renderTeacher() {
   disposeEditor();
+  if (!teacherUnlocked) return renderTeacherLogin();
+  document.title = 'Работы участников - Креативика';
   root.innerHTML = `${header()}<main id="main" class="teacher-page"><div class="eyebrow">Для преподавателя</div><h1>Работы участников</h1><p>Решения собираются по ученикам и заданиям. Папка с исходниками и таблица доступны организатору через его аккаунт Google.</p><div class="teacher-links"><a class="primary-button" href="${e(config.folderUrl)}" target="_blank" rel="noopener">Открыть папку работ</a>${config.registryUrl ? `<a class="secondary-button" href="${e(config.registryUrl)}" target="_blank" rel="noopener">Открыть реестр</a>` : ''}</div>${!config.endpoint ? '<p class="backend-note">Приём работ пока не подключён. Страницы заданий, редактор и сохранение черновиков уже доступны. До начала олимпиады необходимо завершить подключение сервиса приёма.</p>' : '<p>После каждой подтверждённой отправки в реестре появляется запись. Повторные версии сохраняются отдельными файлами. Статус «Сдано» у ребёнка появляется только после ответа сервиса.</p>'}<p>Для смены уровня ребёнок выбирает другое направление перед началом работы. Основной вариант Scratch предназначен для GameDev Start и GameDev Middle, углублённый Python - для Python Pro и Python Developer.</p><button class="secondary-button" data-action="back">${attempt ? 'Вернуться к заданиям' : 'На страницу олимпиады'}</button></main>`;
 }
 root.addEventListener('click', async event => {
@@ -372,7 +401,7 @@ root.addEventListener('click', async event => {
   event.preventDefault();
   try {
     if (action === 'teacher') { history.replaceState(null, '', '#teacher'); renderTeacher(); }
-    if (action === 'back' || action === 'resume') { if (attempt) { history.replaceState(null, '', '#task/' + (selectedTask + 1)); renderWorkspace(); } else { history.replaceState(null, '', '#'); renderLanding(); } }
+    if (action === 'back' || action === 'resume') { teacherUnlocked = false; if (attempt) { history.replaceState(null, '', '#task/' + (selectedTask + 1)); renderWorkspace(); } else { history.replaceState(null, '', '#'); renderLanding(); } }
     if (action === 'backup') await backup();
     if (action === 'finish') await finishOlympiad();
     if (action === 'menu') root.querySelector('.workspace').classList.add('menu-open');
